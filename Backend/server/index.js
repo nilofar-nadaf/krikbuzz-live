@@ -4,6 +4,7 @@ import cors from 'cors';
 import http from 'http';
 import { db } from './db.js';
 import { authRouter } from './auth.js';
+import { startSimulator } from './simulator.js';
 
 const app = express();
 app.use(cors());           // lets the React app call this API
@@ -29,3 +30,12 @@ app.get('/api/matches', async (req, res) => {
     res.status(500).json({ error: 'Could not load matches' });
   }
 });
+app.get('/api/matches/:id/balls', async (req, res) => {
+  const since = Number(req.query.since) || 0;
+  const [balls] = await db.query(
+    'SELECT * FROM balls WHERE match_id = ? AND seq > ? ORDER BY seq',
+    [req.params.id, since]
+  );
+  res.json({ balls });
+});
+startSimulator();
