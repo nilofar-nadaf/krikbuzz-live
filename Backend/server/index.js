@@ -1,0 +1,28 @@
+import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import http from 'http';
+import { db } from './db.js';
+
+const app = express();
+app.use(cors());           // lets the React app call this API
+app.use(express.json());   // reads JSON request bodies
+
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok' });
+});
+
+// a plain HTTP server, so WebSockets can share the same port later
+const server = http.createServer(app);
+const PORT = process.env.PORT || 4000;
+server.listen(PORT, () => console.log(`Server on port ${PORT}`));
+
+app.get('/api/matches', async (req, res) => {
+  try {
+    const [rows] = await db.query('SELECT * FROM matches');
+    res.json(rows);
+  } catch (err) {
+    console.error(err.message);
+    res.status(500).json({ error: 'Could not load matches' });
+  }
+});
