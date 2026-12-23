@@ -3,10 +3,13 @@ import express from 'express';
 import cors from 'cors';
 import http from 'http';
 import { db } from './db.js';
+import { authRouter } from './auth.js';
 
 const app = express();
 app.use(cors());           // lets the React app call this API
 app.use(express.json());   // reads JSON request bodies
+
+app.use('/api/auth', authRouter);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
