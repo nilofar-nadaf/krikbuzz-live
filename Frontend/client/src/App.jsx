@@ -1,122 +1,81 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from 'react';
 
-function App() {
-  const [count, setCount] = useState(0)
+const API = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+
+export default function App() {
+  const [balls, setBalls] = useState([]);
+  const [status, setStatus] = useState('Loading...');
+
+  useEffect(() => {
+    let socket, timer, lastSeq = 0, stopped = false;
+
+    function connect() {
+      socket = new WebSocket(`${API.replace('http', 'ws')}/ws?matchId=demo&since=${lastSeq}`);
+      socket.onopen = () => setStatus('Live');
+      socket.onmessage = (event) => {
+        const ball = JSON.parse(event.data);
+        lastSeq = ball.seq;
+        // a new innings starts a fresh list
+        setBalls((old) => (old.length && old[0].innings !== ball.innings ? [ball] : [...old, ball]));
+      };
+      socket.onclose = () => {
+        if (stopped) return;
+        setStatus('Reconnecting...');
+        timer = setTimeout(connect, 2000);
+      };
+    }
+
+    async function load() {
+      try {
+        const res = await fetch(`${API}/api/matches/demo/score`);
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        if (stopped) return;
+        setBalls(data.balls);
+        lastSeq = data.balls.at(-1)?.seq ?? 0;
+        connect();
+      } catch {
+        if (stopped) return;
+        setStatus('Cannot reach the server. Retrying...');
+        timer = setTimeout(load, 3000);
+      }
+    }
+
+    load();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      socket?.close();
+    };
+  }, []);
+
+  const runs = balls.reduce((sum, b) => sum + b.runs + b.extras, 0);
+  const wickets = balls.filter((b) => b.is_wicket).length;
+  const legal = balls.filter((b) => b.extra_type !== 'wide' && b.extra_type !== 'noball').length;
+  const team = balls[0]?.innings % 2 === 0 ? 'Australia' : 'India';
+  const runRate = legal ? ((runs * 6) / legal).toFixed(2) : '0.00';
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <main style={{ maxWidth: 480, margin: '0 auto', padding: 16 }}>
+      <h1>Krikbuzz Live</h1>
+      <p role="status">{status}</p>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
+      {balls.length === 0 ? (
+        <p>No balls yet.</p>
+      ) : (
+        <>
+          <h2>{team} {runs}/{wickets}</h2>
+          <p>Overs: {Math.floor(legal / 6)}.{legal % 6} | Run rate: {runRate}</p>
           <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
+            {balls.slice(-12).reverse().map((b) => (
+              <li key={b.seq}>
+                {b.over_no}.{b.ball_no} {b.bowler} to {b.batter}:{' '}
+                {b.is_wicket ? 'WICKET' : `${b.runs + b.extras} run(s)`} {b.extra_type}
+              </li>
+            ))}
           </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+        </>
+      )}
+    </main>
+  );
 }
-
-export default App
