@@ -4,19 +4,40 @@ import cors from 'cors';
 import http from 'http';
 import { db } from './db.js';
 import { authRouter } from './auth.js';
+import { predictionRouter, scoreOvers } from './predictions.js';
+import { chatRouter } from './chat.js';
+import { askRouter } from './ask.js';
+import { loadCommentary } from './commentary.js';
 import { startSimulator } from './simulator.js';
 import { attachHub, broadcast } from './hub.js';
 
 const app = express();
-app.use(cors());           // lets the React app call this API
-app.use(express.json());   // reads JSON request bodies
-
-app.use('/api/auth', authRouter);
+app.use(cors());
+app.use(express.json());
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
-// balls of the current innings, to draw the scoreboard
+
+app.use('/api/auth', authRouter);
+app.use('/api/matches', predictionRouter);
+app.use('/api/matches', chatRouter);
+app.use('/api/matches', askRouter);
+
+app.get('/api/matches', async (req, res) => {
+  const [rows] = await db.query('SELECT * FROM matches');
+  res.json(rows);
+});
+
+app.get('/api/matches/:id/balls', async (req, res) => {
+  const since = Number(req.query.since) || 0;
+  const [balls] = await db.query(
+    'SELECT * FROM balls WHERE match_id = ? AND seq > ? ORDER BY seq',
+    [req.params.id, since]
+  );
+  res.json({ balls });
+});
+
 app.get('/api/matches/:id/score', async (req, res) => {
   const [balls] = await db.query(
     `SELECT * FROM balls WHERE match_id = ? AND innings =
@@ -26,28 +47,15 @@ app.get('/api/matches/:id/score', async (req, res) => {
   );
   res.json({ balls });
 });
-// a plain HTTP server, so WebSockets can share the same port later
-const server = http.createServer(app);
 
+const server = http.createServer(app);
 attachHub(server);
+
 const PORT = process.env.PORT || 4000;
 server.listen(PORT, () => console.log(`Server on port ${PORT}`));
 
-app.get('/api/matches', async (req, res) => {
-  try {
-    const [rows] = await db.query('SELECT * FROM matches');
-    res.json(rows);
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).json({ error: 'Could not load matches' });
-  }
+loadCommentary();
+startSimulator((ball) => {
+  broadcast(ball);
+  scoreOvers(ball).catch((err) => console.error('Scoring:', err.message));
 });
-app.get('/api/matches/:id/balls', async (req, res) => {
-  const since = Number(req.query.since) || 0;
-  const [balls] = await db.query(
-    'SELECT * FROM balls WHERE match_id = ? AND seq > ? ORDER BY seq',
-    [req.params.id, since]
-  );
-  res.json({ balls });
-});
-startSimulator(broadcast);

@@ -51,3 +51,12 @@ export function broadcast(ball) {
     else send(client, ball);
   }
 }
+
+export function broadcastChat(message) {
+  const data = JSON.stringify({ type: 'chat', ...message });
+  for (const client of clients) {
+    if (client.matchId === message.matchId && client.socket.readyState === 1) {
+      client.socket.send(data);
+    }
+  }
+}

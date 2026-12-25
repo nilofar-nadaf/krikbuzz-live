@@ -1,4 +1,5 @@
 import { db } from './db.js';
+import { commentaryFor } from './commentary.js';
 
 const MATCH_ID = 'demo';
 const TEAMS = [
@@ -77,6 +78,7 @@ export async function bowlBall() {
     bowler: bowlingTeam[10 - ((overNo - 1) % 5)],
     ...randomDelivery(),
   };
+  ball.commentary = commentaryFor(ball);
   await db.query('INSERT INTO balls SET ?', ball);
   return ball;
 }
