@@ -66,7 +66,7 @@ export default function App() {
         <ul className="feed">
           {balls.slice(-12).reverse().map((b) => (
             <li key={b.seq}>
-              <span className="over">{b.over_no}.{b.ball_no}</span>
+              <span className="over">{b.over_no - 1}.{b.ball_no}</span>
               <span className={b.is_wicket ? 'runs out' : 'runs'}>
                 {b.is_wicket ? 'W' : b.runs + b.extras}
               </span>

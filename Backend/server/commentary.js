@@ -18,7 +18,9 @@ Reply with only JSON like {"dot":["..."],"one":["..."]}.`
     );
     const json = JSON.parse(answer.replace(/```json|```/g, ''));
     for (const key of Object.keys(lines)) {
-      const good = json[key]?.filter((l) => typeof l === 'string' && !/\d/.test(l));
+      // reject lines with numbers or broken {placeholders}
+const good = json[key]?.filter((l) =>
+  typeof l === 'string' && !/[\d{}]/.test(l.replace(/\{(batter|bowler)\}/g, '')));
       if (good?.length) lines[key] = good;
     }
     console.log('AI commentary ready');
